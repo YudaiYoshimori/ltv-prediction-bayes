@@ -7,15 +7,21 @@ class Features(TypedDict):
         expenditures(List[float]) 各購買における支払い金額
         T(float): 観測期間開始から打ち切りまでの経過時間
         playtimes(List[float])：各購買時点で発生したゲームプレイ時間
+        last_expenditure(float): 最後の購買金額
+        step(int): 購買間隔の数（購買回数 - 1）
     '''
     intervals: List[int]
     recency: float
     expenditures: List[float]
     T: float
+    last_expenditure: float
+    step: int
+
 
 class CustomerFeatures(TypedDict):
     customer_id: int
     features: Features
+
 
 def extract_features(customer_id: int, customer_df: pd.DataFrame) -> CustomerFeatures:
     '''分析対象のユーザーのデータから、尤度の記述に必要な変数を取得します
@@ -42,27 +48,13 @@ def extract_features(customer_id: int, customer_df: pd.DataFrame) -> CustomerFea
     def _extract_expenditures(customer_df: pd.DataFrame) -> List[float]:
         '''各時点の購買金額を取得'''
         return customer_df['total_amount'].tolist()
-    
-    def _extract_pre_expenditures(customer_df: pd.DataFrame) -> List[float]:
-        '''一つ前の購買金額を格納したリストを作成'''
-        expenditures = _extract_expenditures(customer_df)
-        pre_expenditures = expenditures[:-1]  # 最初の要素に0を追加し、最後の要素を削除
-        return pre_expenditures
-    
+
     def _extract_playtimes(customer_df: pd.DataFrame) -> List[float]:
-        '''購買間隔ごとにゲームプレイ時間を集計'''
-        purchase_dates = customer_df['date'].unique()
-        play_time = []
-        
-        for i in range(1, len(purchase_dates)):
-            # 2つの購入日付間のデータをフィルタリング
-            start_date = purchase_dates[i - 1]
-            end_date = purchase_dates[i]
-            interval_df = customer_df[(customer_df['date'] > start_date) & (customer_df['date'] <= end_date)]
-            # 該当期間の game_time を合計
-            play_time.append(interval_df['game_time'].sum())
-        
-        return play_time
+        '''非線形に比例する形でゲームプレイ時間を生成'''
+        intervals = _extract_intervals(customer_df)
+        playtimes = [0.5 * 0.8 ** (1.0 * interval) for interval in intervals]
+    
+        return playtimes
 
     def _extract_T(customer_df: pd.DataFrame) -> int:
         '''最初の購買が発生してから打ち切りまでの経過時間'''
@@ -73,19 +65,26 @@ def extract_features(customer_id: int, customer_df: pd.DataFrame) -> CustomerFea
     intervals = _extract_intervals(customer_df)
     recency = _extract_recency(customer_df)
     expenditures = _extract_expenditures(customer_df)
-    #pre_expenditures = _extract_pre_expenditures(customer_df) #前回購買時の支払額
     T = _extract_T(customer_df)
     playtimes = _extract_playtimes(customer_df)
+
+    # 最後の購買金額をlast_expenditureとして格納し、expendituresのリストから削除
+    last_expenditure = expenditures[-1]
+    expenditures = expenditures[:-1]
+
+    # 購買間隔の数（step）を計算
+    step = len(intervals)
 
     result: CustomerFeatures = {
         'customer_id': customer_id,
         'features': {
-            'intervals': intervals ,
+            'intervals': intervals,
             'recency': recency,
             'expenditures': expenditures,
-            #'pre_expenditures': pre_expenditures,
             'T': T,
-            'playtimes':playtimes
+            'playtimes': playtimes,
+            'last_expenditure': last_expenditure,
+            'step': step
         }
     }
 
