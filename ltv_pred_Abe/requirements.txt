@@ -1,0 +1,16 @@
+fastapi==0.95.2
+uvicorn[standard]==0.22.0
+pandas==2.2.3
+numpy==1.26.4
+scipy==1.11.3
+joblib==1.3.2
+tqdm==4.66.1
+
+# JAX CPU (注意: jaxlib は pip が自動選択することが多い)
+jax[cpu]==0.4.13
+jaxlib==0.4.13
+
+# Bayesian / ML libraries (MAP estimator uses jax only)
+# numpyro not required for MAP; omit to reduce image size unless you want MCMC later.
+
+google-cloud-bigquery==3.14.0
