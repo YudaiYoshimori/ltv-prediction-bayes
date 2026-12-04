@@ -44,8 +44,8 @@ class EstimatorService:
 
             a, b, k, mu = theta_map.tolist()
 
-            next_month_prob = self.cltv.next_month_purchase_prob(theta_map, playtime_last, delta_t=30.0)
-            cltv_val = self.cltv.compute_cltv(theta_map, playtime_last, horizon_days=365.0, expenditures=expenditures)
+            next_month_prob = self.cltv.next_month_purchase_prob(theta_map, playtime_last, recency, delta_t=30.0)
+            cltv_val = self.cltv.compute_cltv(theta_map, playtime_last, recency, horizon_days=365.0, expenditures=expenditures)
 
             return {
                 "user_id": user_id,

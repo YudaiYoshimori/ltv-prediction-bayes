@@ -22,7 +22,7 @@ class MAPEstimator:
 
         if bounds is None:
             bounds = [(-10.0, 10.0),  # a
-                      (-1.0, 1.0),    # b (slope usually small)
+                      (1e-6, 1.0),    # b > 0 so that G is a distribution function
                       (-10.0, 10.0),  # k
                       (1e-6, 5.0)]    # mu positive
         self.bounds = bounds
