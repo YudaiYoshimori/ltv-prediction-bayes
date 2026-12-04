@@ -1,46 +1,79 @@
 # src/cltv_predictor.py
 import numpy as np
-from scipy.integrate import quad
 from typing import Optional
 from .abe_model import AbeModel
 
+DAYS_PER_YEAR = 365.0
+
+
 class CLTVPredictor:
     """
-    CLTV calculator which uses AbeModel's g(t) to compute expected purchases
-    and a log-normal expenditure model to compute expected order value.
+    Forecasts for one customer, conditional on `recency` days having passed
+    since the last purchase without a new one.
+
+    params = (a, b, k, mu); time is in days. Future intervals are assumed to
+    keep the covariate value `playtime_last`.
     """
 
-    def __init__(self, trapz_n: int = 300):
+    def __init__(self, trapz_n: int = 300, step_days: float = 0.25):
         self.model = AbeModel(trapz_n=trapz_n)
+        self.step_days = float(step_days)
 
-    def next_month_purchase_prob(self, params, playtime_last, delta_t: float = 30.0):
-        """
-        Compute probability of purchase at exactly delta_t (or within delta_t day?) 
-        Here we interpret as probability density integrated over [0,delta_t] vs point.
-        For consistency with original notebook, we return G(delta_t) (cumulative probability)
-        """
+    def _surv(self, params, t, playtime):
+        """1 - G(t)"""
+        a, b, k, _ = params
+        return np.exp(self.model.log_survival_G(a, b, k, t, playtime))
+
+    def _bracket(self, params, playtime_last, recency):
         a, b, k, mu = params
-        # Use playtime_last as feature at t=delta_t if needed. For more precise model,
-        # pass appropriate playtime at delta_t.
-        G = self.model.G(a, b, k, delta_t, playtime_last)
-        return float(G)
+        return np.exp(self.model.log_censored_term(a, b, k, mu, recency, playtime_last))
 
-    def expected_purchases_horizon(self, params, playtime_last, horizon_days: float = 365.0, nsamples: int = 300):
+    def probability_alive(self, params, playtime_last, recency):
+        """P(customer has not churned at the cutoff | no purchase for `recency` days)"""
+        return float(self._surv(params, recency, playtime_last)
+                     / self._bracket(params, playtime_last, recency))
+
+    def next_month_purchase_prob(self, params, playtime_last, recency, delta_t: float = 30.0):
         """
-        Numerically integrate g(t) from 0 to horizon_days.
-        We need a playtime schedule; if only playtime_last scalar is provided, we assume constant playtime feature.
+        P(at least one purchase within the next delta_t days)
+          = int_0^delta_t exp(-mu s) g(recency + s) ds / bracket(recency)
         """
-        a, b, k, mu = params
+        mu = params[3]
+        n = max(1, int(np.ceil(delta_t / self.step_days)))
+        s = np.linspace(0.0, delta_t, n + 1)
+        mass = -np.diff(self._surv(params, recency + s, playtime_last))
+        mid = 0.5 * (s[1:] + s[:-1])
+        return float(np.sum(np.exp(-mu * mid) * mass) / self._bracket(params, playtime_last, recency))
 
-        def integrand(t):
-            # assume playtime feature equal to playtime_last (conservative)
-            return self.model.g_density(a, b, k, t, playtime_last)
+    def expected_purchases_horizon(self, params, playtime_last, recency,
+                                   horizon_days: float = 365.0, discount_rate: float = 0.0):
+        """
+        Expected number of purchases (repeat purchases included) in the next
+        horizon_days, each discounted at the annual rate `discount_rate`.
 
-        # numerical integration using quad may be more accurate but slower
-        # here we use numpy trapz over a fine grid
-        tgrid = np.linspace(0.0, horizon_days, nsamples)
-        vals = integrand(tgrid)
-        return float(np.trapz(vals, tgrid))
+        Solves the renewal equation m = first + m * next on a time grid, where
+        both densities are thinned by churn and discounting.
+        """
+        mu = params[3]
+        n = max(1, int(np.ceil(horizon_days / self.step_days)))
+        h = horizon_days / n
+        t = np.arange(n + 1) * h
+        edges = np.concatenate(([0.0], t + 0.5 * h))
+        decay = np.exp(-(mu + np.log1p(discount_rate) / DAYS_PER_YEAR) * t)
+
+        # first future purchase (conditional on the observed recency)
+        first = -np.diff(self._surv(params, recency + edges, playtime_last))
+        first = first * decay / self._bracket(params, playtime_last, recency)
+
+        # every later interval starts fresh; bin 0 includes the mass G(0)
+        surv = self._surv(params, edges[1:], playtime_last)
+        later = np.concatenate(([1.0 - surv[0]], -np.diff(surv))) * decay
+
+        m = np.zeros(n + 1)
+        for j in range(n + 1):
+            m[j] = (first[j] + np.dot(later[1:j + 1], m[:j][::-1])) / (1.0 - later[0])
+        # the last bin straddles the horizon, so count half of it
+        return float(m[:-1].sum() + 0.5 * m[-1])
 
     def expected_order_value(self, expenditures: Optional[np.ndarray] = None, log_m: Optional[float] = None, omega_sq: Optional[float] = None):
         """
@@ -50,32 +83,22 @@ class CLTVPredictor:
         """
         if expenditures is not None:
             ex = np.asarray(expenditures, dtype=float)
+            if ex.size == 0:
+                return float("nan")
             logs = np.log(ex + 1e-9)
             log_m = float(np.mean(logs))
-            omega_sq = float(np.var(logs, ddof=1))
+            omega_sq = float(np.var(logs, ddof=1)) if ex.size > 1 else 0.0
         elif log_m is None or omega_sq is None:
             raise ValueError("Provide expenditures or log_m and omega_sq")
         return float(np.exp(log_m + 0.5 * omega_sq))
 
-    def compute_cltv(self, params, playtime_last, horizon_days: float = 365.0, expenditures: Optional[np.ndarray] = None, discount_rate: float = 0.15):
+    def compute_cltv(self, params, playtime_last, recency, horizon_days: float = 365.0,
+                     expenditures: Optional[np.ndarray] = None, discount_rate: float = 0.15):
         """
-        CLTV = expected_purchases * expected_order_value discounted
-        Simple discounting using continuous rate: delta = ln(1+discount)
-        Incorporate denominator mu + delta like original notebook.
+        CLTV = E[order value] * E[discounted number of purchases within the horizon]
+        Without expenditures the order value is 1.
         """
-        a, b, k, mu = params
-        # expected purchases over horizon
-        exp_purchases = self.expected_purchases_horizon(params, playtime_last, horizon_days=horizon_days)
-        # expected order value
-        if expenditures is not None:
-            eov = self.expected_order_value(expenditures=expenditures)
-        else:
-            # fallback: assume order value 1
-            eov = 1.0
-
-        delta = np.log(1.0 + discount_rate)
-        # Following original notebook: cltv = (b / a) * m * exp(omega_sq/2) / (mu + delta)
-        # But we use general formula: expected purchases * expected order value discounted approx:
-        # Here we approximate discount by dividing by (1 + delta) per unit time aggregated in expected_purchases.
-        cltv = exp_purchases * eov / (1.0 + delta)
-        return float(cltv)
+        purchases = self.expected_purchases_horizon(
+            params, playtime_last, recency, horizon_days=horizon_days, discount_rate=discount_rate)
+        eov = 1.0 if expenditures is None else self.expected_order_value(expenditures=expenditures)
+        return float(purchases * eov)
