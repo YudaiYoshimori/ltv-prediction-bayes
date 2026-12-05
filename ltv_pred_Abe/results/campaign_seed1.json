@@ -1,0 +1,225 @@
+{
+ "seed": 1,
+ "diagnostics": {
+  "max_r_hat": 1.0415705428810054,
+  "min_n_eff": 71.83036060843425,
+  "divergence_rate": 0.0
+ },
+ "purchases_28d_predicted_over_true": 1.085939845914328,
+ "state_share": {
+  "likely_gone": 0.36,
+  "frequent": 0.332,
+  "occasional": 0.256,
+  "slowing": 0.04,
+  "lapsing": 0.012
+ },
+ "scenarios": {
+  "lapsing_respond": {
+   "all_coupon30": [
+    -14.538825000000003,
+    15.242024999999998,
+    1.0
+   ],
+   "all_coupon50": [
+    -24.239199999999997,
+    25.8295,
+    1.0
+   ],
+   "ltv_top30_coupon30": [
+    -8.220525000000002,
+    8.265225000000001,
+    0.3
+   ],
+   "proposed": [
+    -0.0341135,
+    0.12368749999999999,
+    0.019049999999999997
+   ],
+   "proposed_gain_p10": -0.0012624999999999947,
+   "proposed_loss_rate": 0.1,
+   "chosen": {
+    "occasional": {
+     "none": 0.96,
+     "bundle": 0.04
+    },
+    "likely_gone": {
+     "none": 0.98,
+     "bundle": 0.02
+    },
+    "lapsing": {
+     "none": 1.0
+    },
+    "frequent": {
+     "none": 1.0
+    },
+    "slowing": {
+     "none": 0.96,
+     "bundle": 0.04
+    }
+   },
+   "proposed_budget5": [
+    -0.0341135,
+    0.12368749999999999,
+    0.019049999999999997
+   ],
+   "proposed_budget5_gain_p10": -0.0012624999999999947,
+   "proposed_budget5_loss_rate": 0.1,
+   "upper_bound": 0.7742249999999999
+  },
+  "uniform": {
+   "all_coupon30": [
+    -14.383350000000002,
+    15.048,
+    1.0
+   ],
+   "all_coupon50": [
+    -23.884349999999998,
+    25.53225,
+    1.0
+   ],
+   "ltv_top30_coupon30": [
+    -7.920675000000001,
+    8.286975,
+    0.3
+   ],
+   "proposed": [
+    -0.0341135,
+    0.12368749999999999,
+    0.019049999999999997
+   ],
+   "proposed_gain_p10": -0.0012624999999999947,
+   "proposed_loss_rate": 0.1,
+   "chosen": {
+    "occasional": {
+     "none": 0.96,
+     "bundle": 0.04
+    },
+    "likely_gone": {
+     "none": 0.98,
+     "bundle": 0.02
+    },
+    "lapsing": {
+     "none": 1.0
+    },
+    "frequent": {
+     "none": 1.0
+    },
+    "slowing": {
+     "none": 0.96,
+     "bundle": 0.04
+    }
+   },
+   "proposed_budget5": [
+    -0.0341135,
+    0.12368749999999999,
+    0.019049999999999997
+   ],
+   "proposed_budget5_gain_p10": -0.0012624999999999947,
+   "proposed_budget5_loss_rate": 0.1,
+   "upper_bound": 0.7713749999999999
+  },
+  "no_response": {
+   "all_coupon30": [
+    -14.151825,
+    14.151825,
+    1.0
+   ],
+   "all_coupon50": [
+    -23.586375,
+    23.586375,
+    1.0
+   ],
+   "ltv_top30_coupon30": [
+    -8.081100000000001,
+    8.081100000000001,
+    0.3
+   ],
+   "proposed": [
+    -0.022685000000000004,
+    0.022685000000000004,
+    0.00879
+   ],
+   "proposed_gain_p10": 0.0,
+   "proposed_loss_rate": 0.06,
+   "chosen": {
+    "occasional": {
+     "none": 1.0
+    },
+    "likely_gone": {
+     "none": 0.98,
+     "bundle": 0.02
+    },
+    "lapsing": {
+     "none": 1.0
+    },
+    "frequent": {
+     "none": 1.0
+    },
+    "slowing": {
+     "none": 0.96,
+     "bundle": 0.04
+    }
+   },
+   "proposed_budget5": [
+    -0.022685000000000004,
+    0.022685000000000004,
+    0.00879
+   ],
+   "proposed_budget5_gain_p10": 0.0,
+   "proposed_budget5_loss_rate": 0.06,
+   "upper_bound": 0.0
+  },
+  "no_pull_forward": {
+   "all_coupon30": [
+    -11.820525000000002,
+    15.242024999999998,
+    1.0
+   ],
+   "all_coupon50": [
+    -21.29395,
+    25.8295,
+    1.0
+   ],
+   "ltv_top30_coupon30": [
+    -6.948525000000001,
+    8.265225000000001,
+    0.3
+   ],
+   "proposed": [
+    -0.01625850000000002,
+    0.21830249999999998,
+    0.029309999999999996
+   ],
+   "proposed_gain_p10": 0.0,
+   "proposed_loss_rate": 0.06,
+   "chosen": {
+    "occasional": {
+     "none": 0.92,
+     "bundle": 0.08
+    },
+    "likely_gone": {
+     "none": 0.98,
+     "bundle": 0.02
+    },
+    "lapsing": {
+     "none": 1.0
+    },
+    "frequent": {
+     "none": 1.0
+    },
+    "slowing": {
+     "none": 0.96,
+     "bundle": 0.04
+    }
+   },
+   "proposed_budget5": [
+    -0.01625850000000002,
+    0.21830249999999998,
+    0.029309999999999996
+   ],
+   "proposed_budget5_gain_p10": 0.0,
+   "proposed_budget5_loss_rate": 0.06,
+   "upper_bound": 1.38685
+  }
+ }
+}

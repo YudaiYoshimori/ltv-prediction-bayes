@@ -158,3 +158,35 @@ class HierarchicalEstimator:
             out[name] = v.mean(axis=0)
             out[f"{name}_q05"], out[f"{name}_q95"] = np.quantile(v, [0.05, 0.95], axis=0)
         return pd.DataFrame(out)
+
+    def score(self, df: pd.DataFrame, steps: int = 3000, learning_rate: float = 0.02) -> Dict[str, np.ndarray]:
+        """
+        Fast estimates for many customers: keep the population distribution from
+        `fit` fixed and take each customer's posterior mode (empirical Bayes).
+        Returns {"a", "b", "k", "mu"}, each of shape (1, n_customers).
+        """
+        data = CustomerData.from_frame(df)
+        names = ("a", "log_b", "k", "log_mu")
+        loc = jnp.array([self.samples[f"m_{p}"].mean() for p in names])
+        scale = jnp.array([self.samples[f"s_{p}"].mean() for p in names])
+
+        def unpack(z):
+            theta = loc + scale * z
+            return theta[:, 0], jnp.exp(theta[:, 1]), theta[:, 2], jnp.exp(theta[:, 3])
+
+        def loss(z):  # separable across customers
+            return -jnp.sum(purchase_log_likelihood(*unpack(z), data)) + 0.5 * jnp.sum(z ** 2)
+
+        grad = jax.grad(loss)
+
+        def adam(carry, t):
+            z, m, v = carry
+            g = grad(z)
+            m = 0.9 * m + 0.1 * g
+            v = 0.999 * v + 0.001 * g ** 2
+            z = z - learning_rate * (m / (1 - 0.9 ** t)) / (jnp.sqrt(v / (1 - 0.999 ** t)) + 1e-8)
+            return (z, m, v), None
+
+        zero = jnp.zeros((len(df), 4))
+        (z, _, _), _ = jax.lax.scan(adam, (zero, zero, zero), jnp.arange(1, steps + 1))
+        return {p: np.asarray(v)[None, :] for p, v in zip(("a", "b", "k", "mu"), unpack(z))}
