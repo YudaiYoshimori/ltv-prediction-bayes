@@ -1,0 +1,399 @@
+{
+ "offer": {
+  "window": 14,
+  "reward": 50,
+  "extra": 3
+ },
+ "sensitivity": [
+  {
+   "response": 0.5,
+   "pull": 0.5,
+   "difficulty": 1.0,
+   "extra": 2,
+   "gain_min": -2.9493524514338576,
+   "gain_max": -2.8313788364635823,
+   "eligible_share": 0.3627777777777778
+  },
+  {
+   "response": 0.5,
+   "pull": 0.5,
+   "difficulty": 1.0,
+   "extra": 3,
+   "gain_min": 0.19958371877890843,
+   "gain_max": 0.3911670480549199,
+   "eligible_share": 0.3627777777777778
+  },
+  {
+   "response": 0.5,
+   "pull": 0.5,
+   "difficulty": 1.0,
+   "extra": 4,
+   "gain_min": 0.39417206290471785,
+   "gain_max": 0.5082379862700229,
+   "eligible_share": 0.3627777777777778
+  },
+  {
+   "response": 0.5,
+   "pull": 0.5,
+   "difficulty": 1.5,
+   "extra": 2,
+   "gain_min": -4.225903890160183,
+   "gain_max": -4.032340815391663,
+   "eligible_share": 0.3627777777777778
+  },
+  {
+   "response": 0.5,
+   "pull": 0.5,
+   "difficulty": 1.5,
+   "extra": 3,
+   "gain_min": -0.7864530892448512,
+   "gain_max": -0.6648648648648648,
+   "eligible_share": 0.3627777777777778
+  },
+  {
+   "response": 0.5,
+   "pull": 0.5,
+   "difficulty": 1.5,
+   "extra": 4,
+   "gain_min": -0.11891766882516189,
+   "gain_max": -0.055886394869445716,
+   "eligible_share": 0.3627777777777778
+  },
+  {
+   "response": 0.5,
+   "pull": 0.5,
+   "difficulty": 2.0,
+   "extra": 2,
+   "gain_min": -4.863478260869565,
+   "gain_max": -4.612185066422355,
+   "eligible_share": 0.3627777777777778
+  },
+  {
+   "response": 0.5,
+   "pull": 0.5,
+   "difficulty": 2.0,
+   "extra": 3,
+   "gain_min": -0.9973455377574371,
+   "gain_max": -0.8627118644067797,
+   "eligible_share": 0.3627777777777778
+  },
+  {
+   "response": 0.5,
+   "pull": 0.5,
+   "difficulty": 2.0,
+   "extra": 4,
+   "gain_min": -0.15903890160183065,
+   "gain_max": -0.11273476866697206,
+   "eligible_share": 0.3627777777777778
+  },
+  {
+   "response": 0.5,
+   "pull": 1.0,
+   "difficulty": 1.0,
+   "extra": 2,
+   "gain_min": -5.118947368421052,
+   "gain_max": -4.940128263857077,
+   "eligible_share": 0.3627777777777778
+  },
+  {
+   "response": 0.5,
+   "pull": 1.0,
+   "difficulty": 1.0,
+   "extra": 3,
+   "gain_min": -1.0161424606845513,
+   "gain_max": -0.8718277599633532,
+   "eligible_share": 0.3627777777777778
+  },
+  {
+   "response": 0.5,
+   "pull": 1.0,
+   "difficulty": 1.0,
+   "extra": 4,
+   "gain_min": -0.2598057354301573,
+   "gain_max": -0.16591846083371506,
+   "eligible_share": 0.3627777777777778
+  },
+  {
+   "response": 0.5,
+   "pull": 1.0,
+   "difficulty": 1.5,
+   "extra": 2,
+   "gain_min": -5.45116704805492,
+   "gain_max": -5.161337608795236,
+   "eligible_share": 0.3627777777777778
+  },
+  {
+   "response": 0.5,
+   "pull": 1.0,
+   "difficulty": 1.5,
+   "extra": 3,
+   "gain_min": -1.1098855835240276,
+   "gain_max": -0.975400824553367,
+   "eligible_share": 0.3627777777777778
+  },
+  {
+   "response": 0.5,
+   "pull": 1.0,
+   "difficulty": 1.5,
+   "extra": 4,
+   "gain_min": -0.1888329519450801,
+   "gain_max": -0.134722858451672,
+   "eligible_share": 0.3627777777777778
+  },
+  {
+   "response": 0.5,
+   "pull": 1.0,
+   "difficulty": 2.0,
+   "extra": 2,
+   "gain_min": -5.4,
+   "gain_max": -5.107695831424645,
+   "eligible_share": 0.3627777777777778
+  },
+  {
+   "response": 0.5,
+   "pull": 1.0,
+   "difficulty": 2.0,
+   "extra": 3,
+   "gain_min": -1.0440732265446224,
+   "gain_max": -0.917361429225836,
+   "eligible_share": 0.3627777777777778
+  },
+  {
+   "response": 0.5,
+   "pull": 1.0,
+   "difficulty": 2.0,
+   "extra": 4,
+   "gain_min": -0.16233409610983981,
+   "gain_max": -0.11658268437929455,
+   "eligible_share": 0.3627777777777778
+  },
+  {
+   "response": 1.0,
+   "pull": 0.5,
+   "difficulty": 1.0,
+   "extra": 2,
+   "gain_min": 2.2822721026110857,
+   "gain_max": 2.6929977116704804,
+   "eligible_share": 0.3627777777777778
+  },
+  {
+   "response": 1.0,
+   "pull": 0.5,
+   "difficulty": 1.0,
+   "extra": 3,
+   "gain_min": 4.790610545790934,
+   "gain_max": 5.454508009153318,
+   "eligible_share": 0.3627777777777778
+  },
+  {
+   "response": 1.0,
+   "pull": 0.5,
+   "difficulty": 1.0,
+   "extra": 4,
+   "gain_min": 3.424791859389454,
+   "gain_max": 4.050297482837529,
+   "eligible_share": 0.3627777777777778
+  },
+  {
+   "response": 1.0,
+   "pull": 0.5,
+   "difficulty": 1.5,
+   "extra": 2,
+   "gain_min": -0.888159111933395,
+   "gain_max": -0.6159267734553776,
+   "eligible_share": 0.3627777777777778
+  },
+  {
+   "response": 1.0,
+   "pull": 0.5,
+   "difficulty": 1.5,
+   "extra": 3,
+   "gain_min": 0.712627197039778,
+   "gain_max": 1.025675057208238,
+   "eligible_share": 0.3627777777777778
+  },
+  {
+   "response": 1.0,
+   "pull": 0.5,
+   "difficulty": 1.5,
+   "extra": 4,
+   "gain_min": 0.39417206290471785,
+   "gain_max": 0.5082379862700229,
+   "eligible_share": 0.3627777777777778
+  },
+  {
+   "response": 1.0,
+   "pull": 0.5,
+   "difficulty": 2.0,
+   "extra": 2,
+   "gain_min": -2.9493524514338576,
+   "gain_max": -2.8313788364635823,
+   "eligible_share": 0.3627777777777778
+  },
+  {
+   "response": 1.0,
+   "pull": 0.5,
+   "difficulty": 2.0,
+   "extra": 3,
+   "gain_min": -0.6500925069380203,
+   "gain_max": -0.5411360513055429,
+   "eligible_share": 0.3627777777777778
+  },
+  {
+   "response": 1.0,
+   "pull": 0.5,
+   "difficulty": 2.0,
+   "extra": 4,
+   "gain_min": -0.11891766882516189,
+   "gain_max": -0.055886394869445716,
+   "eligible_share": 0.3627777777777778
+  },
+  {
+   "response": 1.0,
+   "pull": 1.0,
+   "difficulty": 1.0,
+   "extra": 2,
+   "gain_min": -2.1596207215541168,
+   "gain_max": -1.8824256292906179,
+   "eligible_share": 0.3627777777777778
+  },
+  {
+   "response": 1.0,
+   "pull": 1.0,
+   "difficulty": 1.0,
+   "extra": 3,
+   "gain_min": 1.0182238667900092,
+   "gain_max": 1.4030663615560641,
+   "eligible_share": 0.3627777777777778
+  },
+  {
+   "response": 1.0,
+   "pull": 1.0,
+   "difficulty": 1.0,
+   "extra": 4,
+   "gain_min": 0.7036077705827937,
+   "gain_max": 1.0059038901601831,
+   "eligible_share": 0.3627777777777778
+  },
+  {
+   "response": 1.0,
+   "pull": 1.0,
+   "difficulty": 1.5,
+   "extra": 2,
+   "gain_min": -4.107724329324699,
+   "gain_max": -4.084150251946862,
+   "eligible_share": 0.3627777777777778
+  },
+  {
+   "response": 1.0,
+   "pull": 1.0,
+   "difficulty": 1.5,
+   "extra": 3,
+   "gain_min": -0.9024514338575393,
+   "gain_max": -0.7224919835089326,
+   "eligible_share": 0.3627777777777778
+  },
+  {
+   "response": 1.0,
+   "pull": 1.0,
+   "difficulty": 1.5,
+   "extra": 4,
+   "gain_min": -0.2598057354301573,
+   "gain_max": -0.16591846083371506,
+   "eligible_share": 0.3627777777777778
+  },
+  {
+   "response": 1.0,
+   "pull": 1.0,
+   "difficulty": 2.0,
+   "extra": 2,
+   "gain_min": -5.118947368421052,
+   "gain_max": -4.940128263857077,
+   "eligible_share": 0.3627777777777778
+  },
+  {
+   "response": 1.0,
+   "pull": 1.0,
+   "difficulty": 2.0,
+   "extra": 3,
+   "gain_min": -1.1063829787234043,
+   "gain_max": -0.9949152542372881,
+   "eligible_share": 0.3627777777777778
+  },
+  {
+   "response": 1.0,
+   "pull": 1.0,
+   "difficulty": 2.0,
+   "extra": 4,
+   "gain_min": -0.1888329519450801,
+   "gain_max": -0.134722858451672,
+   "eligible_share": 0.3627777777777778
+  }
+ ],
+ "power": [
+  {
+   "response": 1.0,
+   "pull": 0.5,
+   "effect": 4.822056802565277,
+   "noise_sd": 84.08658857181767,
+   "per_arm": 1000,
+   "detected": 0.255
+  },
+  {
+   "response": 1.0,
+   "pull": 0.5,
+   "effect": 4.822056802565277,
+   "noise_sd": 84.08658857181767,
+   "per_arm": 10000,
+   "detected": 0.98
+  },
+  {
+   "response": 1.0,
+   "pull": 0.5,
+   "effect": 4.822056802565277,
+   "noise_sd": 84.08658857181767,
+   "per_arm": 50000,
+   "detected": 1.0
+  },
+  {
+   "response": 1.0,
+   "pull": 0.5,
+   "effect": 4.822056802565277,
+   "noise_sd": 84.08658857181767,
+   "per_arm": 100000,
+   "detected": 1.0
+  },
+  {
+   "response": 0.5,
+   "pull": 0.5,
+   "effect": 0.23813559322033898,
+   "noise_sd": 84.08658857181767,
+   "per_arm": 1000,
+   "detected": 0.0325
+  },
+  {
+   "response": 0.5,
+   "pull": 0.5,
+   "effect": 0.23813559322033898,
+   "noise_sd": 84.08658857181767,
+   "per_arm": 10000,
+   "detected": 0.03
+  },
+  {
+   "response": 0.5,
+   "pull": 0.5,
+   "effect": 0.23813559322033898,
+   "noise_sd": 84.08658857181767,
+   "per_arm": 50000,
+   "detected": 0.055
+  },
+  {
+   "response": 0.5,
+   "pull": 0.5,
+   "effect": 0.23813559322033898,
+   "noise_sd": 84.08658857181767,
+   "per_arm": 100000,
+   "detected": 0.0875
+  }
+ ]
+}

@@ -9,7 +9,7 @@ Which campaign to give to whom.
 import numpy as np
 import pandas as pd
 
-from .beverage_sim import ACTIONS, MARGIN, MEASURE_DAYS, CAMPAIGN_DAYS
+from .beverage_sim import ACTIONS, MARGIN, MEASURE_DAYS, CAMPAIGN_DAYS, usual_count
 from .cltv_predictor import CLTVPredictor
 
 STATES = ["frequent", "occasional", "slowing", "lapsing", "likely_gone"]
@@ -80,3 +80,18 @@ def assign(scores: pd.DataFrame, effects: pd.DataFrame, budget_per_customer: flo
             actions[i] = row.action
             remaining -= row.cost
     return actions
+
+
+# The "buy more than usual" offer that was profitable in scripts/search_stretch.py.
+# A candidate for a real experiment, not a proven rule.
+STRETCH_OFFER = {"window": 14, "reward": 50, "extra": 3}
+
+
+def stretch_targets(history: pd.DataFrame):
+    """
+    Returns (eligible, threshold). Eligible: light buyers who still buy, i.e. more
+    than 0 and at most 2 purchases per 14 days over the last 56 days.
+    """
+    usual = usual_count(history, STRETCH_OFFER["window"])
+    eligible = (usual > 0) & (usual <= 2)
+    return eligible, np.floor(usual) + STRETCH_OFFER["extra"]
