@@ -172,7 +172,90 @@ print(est.predict())     # 顧客ごとの事後平均と90%区間
 
 観測開始は各顧客の初回購買です(`T = sum(intervals) + recency`)。
 
-GitHub Actions(`.github/workflows/test.yml`)が、PRと `main` へのプッシュで `python -m pytest -q tests` を実行します。
+## 気象を入れた軽量モデル(試作)
+
+顧客1万人・購買履歴1年を、軽く計算するための別のモデルです(`src/weather_model.py`)。上の階層ベイズ版は置き換えていません。**検証はダミーデータのみです。**
+
+| 項目 | 内容 |
+|---|---|
+| 時間の単位 | 日(1日の購買は最大1回) |
+| 気象が効く先 | 購買ペース。係数は全顧客で共通 |
+| 離脱率 | 顧客ごとに一定。**気象は効きません** |
+| 顧客ごとの値 | `a`, `log b`, `log mu` |
+| 推定 | 経験ベイズ(Laplace近似)。MCMCは使いません |
+| 予測 | 1日ずつ確率を更新(継続確率、30日以内の購買確率、28日の購買本数、1年間の割引後の購買回数) |
+
+式は [docs/databricks_design.md](docs/databricks_design.md) の2章にあります。
+
+### 計算時間と精度
+
+1万人、1年、2コア。メモリは約1GBです。
+
+| 処理 | 時間 |
+|---|---|
+| 推定(母集団と気象の係数を含む) | 81〜90秒 |
+| 推定済みの母集団を固定した、顧客ごとの推定(日次推論用) | 約10秒(1条件で測定) |
+| 予測(1年先まで) | 9〜10秒 |
+
+「真値」は、各顧客の本当のパラメータと同じ将来の気象で計算した予測です。
+
+| 条件(履歴の開始) | 気温の係数(真値0.6) | 雨の係数(真値-0.3) | 28日の購買本数 予測/実績:気象あり | 同:気象なし | 1年の割引後購買回数 予測/真値:気象あり | 同:気象なし |
+|---|---|---|---|---|---|---|
+| 春 | 0.60 | -0.30 | 0.97 | 1.00 | 0.99 | 0.96 |
+| 夏 | 0.61 | -0.30 | 0.98 | 0.82 | 0.99 | 0.99 |
+| 秋 | 0.62 | -0.30 | 0.98 | 0.93 | 0.99 | 1.01 |
+| 気象の効果なし(春) | -0.01(真値0) | 0.00(真値0) | 1.00 | 1.00 | 0.99 | 0.99 |
+
+真値のパラメータを使っても、28日の予測/実績は0.98〜1.00です(偶然のぶれ)。
+
+```bash
+python scripts/run_weather.py   # ltv_pred_Abe/ で実行。2コアで約20分(比較用の計算を含む)
+```
+
+### 限界
+
+- ダミーデータは、モデルと同じ式で作っています。実データでは、これより悪くなると考えてください。
+- 各条件1シードです。
+- 将来の気象は、最初の14日は実際の値(予報が当たると仮定)、以降は平年値です。ダミーの平年値は、気象を作った式そのものです。
+- 30日以内の購買のBrierスコアは、気象ありとなしでほとんど差がありません。主な効果は、**合計の本数のずれ**を減らすことです。
+- **1年分の実データでは、気温の効果と、ほかの季節要因(行事、商品の入れ替え、施策)を区別できません。**
+- 金額の推定(`order_value`)は、上の精度評価に含めていません。
+
+## テスト(GitHub Actions)
+
+`.github/workflows/test.yml` が、**PRの作成・更新時**と **`main` へのプッシュ時**に自動で実行します。
+
+| 項目 | 内容 |
+|---|---|
+| 実行環境 | `ubuntu-latest`、Python 3.13 |
+| 手順 | `ltv_pred_Abe/` で `pip install -r requirements.txt` → `python -m pytest -q tests` |
+| 制限時間 | 15分 |
+| 権限 | リポジトリの読み取りのみ(`contents: read`) |
+
+テストは14件です。すべてダミーデータを使います。
+
+| ファイル | テスト | 確認していること |
+|---|---|---|
+| `tests/test_formulas.py` | `test_censored_term_matches_direct_integration` | 尤度の打ち切り項 $B(r)$ が、直接の数値積分と一致する(相対誤差 1e-8) |
+| 〃 | `test_forecasts_match_monte_carlo` | 継続している確率と翌月の購買確率(誤差0.005以内)、1年間の割引後の購買回数(相対誤差1%以内)が、20万回のシミュレーションと一致する |
+| 〃 | `test_cltv_depends_on_churn_and_can_exceed_one_purchase` | 離脱率が低いと CLTV が大きくなり、購買1回分を超える |
+| 〃 | `test_map_recovers_shared_parameters` | 400人分をまとめて推定すると、真のパラメータに近い値が戻る |
+| `tests/test_hierarchical.py` | `test_jax_likelihood_matches_numpy` | JAX版の尤度が NumPy版と一致する(相対誤差 1e-6) |
+| 〃 | `test_fit_and_predict_smoke` | 小さい設定で推定と予測が最後まで動き、出力の行数と値の範囲が正しい |
+| `tests/test_campaign.py` | `test_campaigns_increase_purchases_only_when_customers_respond` | ダミーデータで、反応がある場合だけクーポンで購買が増え、前倒し分は後で減る |
+| 〃 | `test_assign_requires_clear_gain_and_respects_budget` | 効果が標準誤差の2倍を超える状態にだけ配布し、予算を超えない |
+| 〃 | `test_stretch_offer_pays_only_for_reaching_the_goal` | 超過特典は目標に届いた人にだけ支払い、反応がなければ購買は変わらない |
+| `tests/test_weather.py` | `test_constant_weather_matches_abe_survival` | 気象が一定なら、Abeモデルの生存関数と一致する |
+| 〃 | `test_likelihood_matches_summing_over_the_churn_day` | 尤度が、離脱日をすべて数え上げた値と一致する |
+| 〃 | `test_forecast_matches_monte_carlo` | 28日の購買本数と30日以内の購買確率が、20万回のシミュレーションと一致する |
+| 〃 | `test_fit_recovers_the_weather_effect` | 1,000人で、気象の係数が真値に近く戻る |
+| 〃 | `test_order_value_shrinks_small_samples_more` | 購買が少ない顧客の金額は、全体の水準に寄せる |
+
+**テストが確認しないこと:** 階層ベイズの推定精度と収束(`scripts/evaluate.py` で別に確認)、1万人規模の時間と精度(`scripts/run_weather.py`)、`scripts/` の実行、ノートブック、`src/estimator_service.py` と `src/evaluation/`。
+
+## Databricksでの運用(設計)
+
+Databricks でモデルを開発し、本番環境へ展開する場合の設計を [docs/databricks_design.md](docs/databricks_design.md) にまとめています。**設計のみで、未実装です。**
 
 ## 精度(ダミーデータ)
 
@@ -278,6 +361,8 @@ python scripts/check_stretch.py    # 仮定を変えた確認と実験規模(res
 | `src/hierarchical.py` | **階層ベイズ推定(本体)** |
 | `src/abe_model.py`, `src/cltv_predictor.py` | 尤度、購買確率、CLTV |
 | `src/data_loader.py` | ダミーデータ生成 |
+| `src/weather_model.py`, `src/weather_sim.py` | 気象を入れた軽量モデルと、そのダミーデータ |
+| `scripts/run_weather.py` | 軽量モデルの時間と精度の測定 |
 | `src/beverage_sim.py`, `src/campaign.py` | 飲料アプリのダミーデータと施策の割り当て |
 | `src/map_estimator.py`, `src/estimator_service.py` | 顧客ごとのMAP推定(比較用)と、その一括実行 |
 | `src/evaluation/` | `notebooks/demo.ipynb` で使う評価関数 |
