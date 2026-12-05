@@ -1,127 +1,124 @@
 # 広告ターゲティングに用いるLTV予測モデル
-## 概要
-本プロジェクトは、Zero-Inflated モデル (ZILN/ZIE) を用いて、顧客ごとのライフタイムバリュー (LTV) を予測するための実装です。
-購買データは0が多く含まれることから、通常の回帰では分布にフィットしづらい問題があるため、Googleが提唱する ゼロ過剰分布 (Zero-Inflated Distribution) を導入しています。
 
-## データ構成
-入力データは顧客ごとの購買履歴と属性情報を用います。
-例として以下のカラムを含む構造を想定しています。
+購買履歴から、顧客ごとの **翌月の購買確率** と **1年間のCLTV** を推定します。
+推定は、Abeモデルの **階層ベイズ**(NumPyro / NUTS)です。
 
-- CustomerID: 顧客ID（識別用、学習では除外）
-- InvoiceDate: 購入日 (2010/12/01〜2011/12/01)
-- StockCode: 商品ID
-- Description: 商品説明
-- UnitPrice: 商品単価
-- Quantity: 購入数
-- Country: 顧客の居住エリア
+検証はダミーデータのみで行っています。実データでの精度は確認していません。
 
-派生変数として以下を生成します。
-- Revenue = UnitPrice * Quantity （売上）
-- 日次集計特徴量 = 購入金額、カテゴリ数、購入回数
-- 固定特徴量 = 平均単価、総購入数、カテゴリ多様性、居住エリアなど
+## モデル
 
-## データ前処理
-1. 購入履歴の集計
-data['InvoiceDate'] = pd.to_datetime(data['InvoiceDate'])
-data['Revenue'] = data['UnitPrice'] * data['Quantity']
+| 要素 | 式 |
+|---|---|
+| 購買間隔の分布 | `G(t) = sigmoid(-a + b*t + k*z)`、`b > 0`。`G(0)` は即時の再購買の確率 |
+| 顧客の離脱 | 寿命は指数分布(`mu` は1日あたりの離脱率) |
+| 購買金額 | 顧客ごとの対数正規分布(ばらつき `omega` は全顧客共通) |
+| 階層 | `a`, `log b`, `k`, `log mu`, `log m` が母集団の正規分布に従う |
 
-time_series = data.groupby(['CustomerID', data['InvoiceDate'].dt.to_period('D')]).agg({
-    'Revenue': 'sum',
-    'StockCode': 'nunique',
-    'Quantity': 'sum'
-}).reset_index()
+`z` は各購買間隔の開始時点で決まる説明変数(ゲームプレイ時間を想定)です。
 
-time_series.columns = ['CustomerID', 'InvoiceDate', 'DailyRevenue', 'DailyUniqueStockCodes', 'DailyQuantity']
-time_series['InvoiceDate'] = time_series['InvoiceDate'].dt.to_timestamp()
+- 翌月購買確率: 最終購買から `r` 日間購買がない条件のもとで、30日以内に購買する確率(離脱を考慮)
+- CLTV: 平均購買金額 × 365日間の購買回数の期待値(離脱、繰り返し購買、年率15%の割引を考慮)
+- 今後の購買では、`z` が直近の値のまま続くと仮定します
 
-2. 時系列長の統一（ゼロ埋めパディング）
-全顧客について、分析対象期間を共通化。
-購買のない日は [0, 0, 0] で埋める。
+## 使い方
 
-from tensorflow.keras.preprocessing.sequence import pad_sequences
+`ltv_pred_Abe/` で実行します。
 
-lstm_input = time_series.groupby('CustomerID').apply(
-    lambda g: g[['DailyRevenue', 'DailyUniqueStockCodes', 'DailyQuantity']].values
-).reset_index(name='time_series_data')
+```bash
+pip install -r requirements.txt
+python -m pytest tests
+python scripts/evaluate.py   # 15回の評価(2コアで1回あたり数分)
+```
 
-padded_time_series = pad_sequences(
-    lstm_input['time_series_data'], padding='pre', dtype='float32'
-)
+```python
+from src.data_loader import AbeSimulator
+from src.hierarchical import HierarchicalEstimator
 
-3. 固定データの作成
-customer_features = data.groupby('CustomerID').agg({
-    'UnitPrice': 'mean',
-    'Quantity': 'sum',
-    'StockCode': 'nunique',
-    'Country': 'first'
-}).reset_index()
+df = AbeSimulator().simulate_population(n_users=300)
+est = HierarchicalEstimator().fit(df)
+print(est.diagnostics)   # r_hat、有効サンプル数、発散の割合
+print(est.predict())     # 顧客ごとの事後平均と90%区間
+```
 
-4. 学習データとテストデータの分割
+### 入力(1行 = 1顧客)
 
-2011/09/30以前 → 学習
-2011/10/01以降 → テスト
+| 列 | 内容 |
+|---|---|
+| `user_id` | 顧客ID |
+| `intervals` | 購買間隔(日)のリスト |
+| `playtimes` | 各間隔の `z`。`intervals` と同じ長さ |
+| `recency` | 最終購買から打ち切りまでの日数 |
+| `playtime_last` | 最終購買後の `z` |
+| `expenditures` | 購買金額のリスト(正の値) |
 
-ltv_target_date = pd.Timestamp("2011-10-01")
-train_time_series = time_series[time_series['InvoiceDate'] < ltv_target_date]
-test_time_series  = time_series[time_series['InvoiceDate'] >= ltv_target_date]
+観測開始は各顧客の初回購買です(`T = sum(intervals) + recency`)。
 
-## モデル設計
-1. 入力
-時系列入力 (LSTM): 顧客の日次購買履歴
-固定入力 (MLP): 顧客属性・購買特性
+## 精度(ダミーデータ)
 
-2. ネットワーク構造
-LSTM分岐
-LSTM(128次元)で時系列特徴を抽出。
-MLP分岐
-Dense(128, ReLU)で静的特徴を抽出。
-Self-Attention機構
-時系列埋め込みと静的埋め込みを結合し、依存関係をモデリング。
-全結合層
-Dense(64, ReLU) → Dense(32, ReLU)
-出力層
-ZILN/ZIE損失に対応する3つのパラメータ (p, μ, σ) または (p, λ)
+各条件5シード、顧客300人、観測365日。「真値」は各顧客の本当のパラメータで計算した予測値で、実際に発生した購買額ではありません。値は5シードの平均(最小〜最大)です。
 
-損失関数
-Zero-Inflated Lognormal (ZILN)
-def ziln_loss(y_true, y_pred):
-    p = tf.keras.activations.sigmoid(y_pred[:, 0])      # 再購入確率
-    mu = y_pred[:, 1]                                   # 対数正規分布の平均
-    sigma = tf.keras.activations.softplus(y_pred[:, 2]) # 標準偏差
+| 条件 | CLTV合計 / 真値 | CLTV順位相関 | 翌月確率の平均絶対誤差 | CLTV 90%区間の被覆率 |
+|---|---|---|---|---|
+| 基本(モデルの仮定に近い) | 1.05 (1.01〜1.13) | 0.98 | 0.018 | 90% |
+| ばらつき大 | 1.01 (0.90〜1.07) | 0.95 | 0.044 | 83% |
+| 2つの顧客層が混在 | 0.80 (0.76〜0.85) | 0.96 | 0.032 | 81% |
 
-    zero_loss = -tf.math.log(1 - p) * tf.cast(y_true == 0, tf.float32)
-    lognormal_loss = -tf.math.log(p) + \
-        (tf.math.log(y_true + 1e-6) - mu)**2 / (2 * sigma**2) + \
-        tf.math.log(sigma) + tf.math.log(y_true + 1e-6)
-    positive_loss = lognormal_loss * tf.cast(y_true > 0, tf.float32)
+参考: 顧客ごとのMAP推定では、CLTV合計 / 真値は順に 0.80、0.68、0.62 でした。
 
-    return tf.reduce_mean(zero_loss + positive_loss)
+### 限界
 
-Zero-Inflated Exponential (ZIE) — 代替版
-def zie_loss(y_true, y_pred):
-    p = tf.clip_by_value(tf.keras.activations.sigmoid(y_pred[:, 0]), 1e-6, 1-1e-6)
-    lambda_ = tf.keras.activations.softplus(y_pred[:, 1]) + 1e-6
+- **性質の違う顧客層が混在すると、CLTVの合計を約20%過小に見積もります。** 層ごとに分けて推定するか、混合分布への拡張が必要です。
+- 顧客ごとのパラメータの90%区間は信頼できません(`a` の被覆率は基本条件で59〜88%、`k` はほぼ100%)。
+- 母集団平均の `k` は真値の0.5〜1.4倍と不安定です。
+- 基本条件でも、CLTV合計が真値より13%高いシードがありました。
 
-    zero_loss = -tf.math.log(1 - p) * tf.cast(y_true == 0, tf.float32)
-    exponential_loss = -tf.math.log(p) + lambda_ * y_true - tf.math.log(lambda_)
-    positive_loss = exponential_loss * tf.cast(y_true > 0, tf.float32)
+シードごとの結果は `ltv_pred_Abe/results/evaluation.jsonl` にあります。
 
-    return tf.reduce_mean(zero_loss + positive_loss)
+## 応用例: 飲料アプリでのクーポン・キャンペーン出し分け(試作)
 
-## 評価指標
+飲料メーカーの自社アプリを想定し、1人に1施策(なし、30円引き、50円引き、2本で特典)を選びます。
+**数値はすべてダミーデータで、価格150円、粗利60円やクーポンへの反応は仮定です。**
 
-MAE (平均絶対誤差): 予測と実際のLTVの誤差を測定。
-損失値 (ZILN/ZIE): ゼロ過剰分布に基づく適合度を測定。
-Gini係数: LTVのランキング精度を評価。
+1. 500人で母集団の分布を階層ベイズで推定し、全6,000人は事後分布の最頻値で推定
+2. 離脱確率と購買ペースで顧客を状態分け
+3. 4,000人のランダム実験で、状態ごと・施策ごとの28日間の利益の増分を推定
+4. 増分が標準誤差の2倍を超えて正の場合だけ配布し、残り2,000人で評価
 
-## まとめ
-0の多い購買データに適した ゼロ過剰分布を導入。
-LSTM + MLP + Self-Attention によるハイブリッドモデルを構築。
-ZILN/ZIE損失関数を実装し、従来のMSEでは捉えきれない分布特性を反映。
-評価指標として MAE, Gini係数 を利用し、ランキング精度まで確認可能。
+```bash
+python scripts/run_campaign.py --seed 1   # ltv_pred_Abe/ で実行
+```
 
-## 今後の拡張
+### 結果(配布なしとの差、1人あたり28日間の利益、3シードの範囲)
 
-テキスト特徴量 (商品説明) を BERT などの埋め込みで追加。
-属性データを強化し、国・地域別の差異をモデリング。
-潜在顧客クラスタリングとの組み合わせ。
+| 方策 | 反応は低頻度層ほど大きい | 反応は頻度と無関係 | 反応なし | 反動なし |
+|---|---|---|---|---|
+| 全員に30円引き | -14.5〜-14.3円 | -14.4〜-14.2円 | -14.2〜-13.8円 | -11.8〜-11.7円 |
+| 全員に50円引き | -24.2〜-23.8円 | -23.9〜-23.5円 | -23.6〜-22.9円 | -21.3〜-21.0円 |
+| LTV上位30%に30円引き | -8.4〜-8.2円 | -8.2〜-7.9円 | -8.1〜-7.9円 | -7.0〜-6.9円 |
+| 提案ロジック | -0.03〜0.00円 | -0.03〜0.00円 | -0.02〜0.00円 | -0.02〜-0.01円 |
+| 参考: 各人の真の最適施策 | +0.5〜+0.8円 | +0.5〜+0.8円 | 0円 | +1.1〜+1.4円 |
+
+- 提案ロジックは、ほぼ全員に「配布なし」を選びます。損は避けられますが、**利益の増加は確認できていません**。
+- 「真の最適施策」は実際には知り得ない上限です。
+- 予算上限(1人平均5円)を付けても、配布が少ないため結果は同じでした。
+
+### 限界
+
+- 季節性はモデルにありません。28日間の購買本数の予測は9〜12%過大でした。
+- 母集団推定の収束は、1シードで `r_hat` が1.10と不十分でした。
+- 1日の購買は最大1本です。
+- クーポンで離脱した顧客が戻る効果は、ダミーデータに含めていません。
+
+## 構成(`ltv_pred_Abe/`)
+
+| 場所 | 内容 |
+|---|---|
+| `src/hierarchical.py` | **階層ベイズ推定(本体)** |
+| `src/abe_model.py`, `src/cltv_predictor.py` | 尤度、購買確率、CLTV |
+| `src/data_loader.py` | ダミーデータ生成 |
+| `src/beverage_sim.py`, `src/campaign.py` | 飲料アプリのダミーデータと施策の割り当て |
+| `src/map_estimator.py` | 顧客ごとのMAP推定(比較用) |
+| `scripts/evaluate.py` | 精度評価 |
+| `notebooks/` | 過去の検討(顧客ごとの推定) |
+| `api/` | FastAPIの試作。通しでは動きません |
+| `appendix/` | 過去の実験コード。式の誤りは未修正です |

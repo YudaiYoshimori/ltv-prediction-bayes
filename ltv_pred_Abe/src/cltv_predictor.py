@@ -26,7 +26,8 @@ class CLTVPredictor:
 
     def _bracket(self, params, playtime_last, recency):
         a, b, k, mu = params
-        return np.exp(self.model.log_censored_term(a, b, k, mu, recency, playtime_last))
+        log_value = self.model.log_censored_term(a, b, k, mu, recency, playtime_last)
+        return np.exp(min(log_value, 700.0))  # avoid overflow; the ratio is ~0 there
 
     def probability_alive(self, params, playtime_last, recency):
         """P(customer has not churned at the cutoff | no purchase for `recency` days)"""
