@@ -1,6 +1,0 @@
-# API (not the focus of this repository; untested)
--r ../requirements.txt
-fastapi
-uvicorn[standard]
-google-cloud-bigquery
-db-dtypes
