@@ -109,3 +109,47 @@ def simulate_campaign(pop: Population, state, action: str, scenario: str, reps: 
         delay = np.where(buy, np.where(rewarded, np.minimum(boost, pull), 0.0), delay)  # payback only if accelerated
         since = np.where(buy, 0, since + 1)
     return count, cost
+
+
+# ---- "buy more than usual, get a reward" ------------------------------------
+def usual_count(history: pd.DataFrame, window: int, lookback: int = 56):
+    """Purchases per `window` days over the last `lookback` days (observable by the app)."""
+    T = history["T"].to_numpy()
+    counts = [np.sum(np.cumsum(iv) > t - lookback) for iv, t in zip(history["intervals"], T)]
+    return np.asarray(counts, dtype=float) * window / lookback
+
+
+def simulate_stretch(pop: Population, state, threshold, reward: float, window: int,
+                     response: float = 1.0, pull_forward: float = PULL_FORWARD,
+                     extra: int = 1, difficulty: float = 1.0, reps: int = 1, seed: int = 2):
+    """
+    Customer i gets `reward` yen once if they buy `threshold[i]` times within `window` days.
+
+    Assumptions: the response is the coupon30 response ("lapsing_respond"), scaled
+    by min(reward / 30, 2), divided by extra**difficulty (a harder goal motivates less) and
+    multiplied by `response`. It lasts until the goal is reached, and is zero once
+    the goal can no longer be reached. Every accelerated purchase, rewarded or not,
+    slows the following interval.
+    Returns (purchases, reward cost) over MEASURE_DAYS, shape (reps, n_customers).
+    """
+    rng = np.random.default_rng(seed)
+    shape = (reps, pop.n)
+    alive = np.broadcast_to(state["alive"], shape).copy()
+    since = np.broadcast_to(state["since"], shape).copy()
+    z = np.broadcast_to(state["z"], shape).copy()
+    count, cost, delay = np.zeros(shape), np.zeros(shape), np.zeros(shape)
+    done = np.zeros(shape, dtype=bool)
+    boost = pop.boost("coupon30", "lapsing_respond") * min(reward / 30.0, 2.0) / extra ** difficulty * response
+    for t in range(1, MEASURE_DAYS + 1):
+        open_ = (t <= window) & ~done & (threshold - count <= window - t + 1)
+        push = np.where(open_, boost, 0.0)
+        buy = _step(pop, rng, state["day"] + t, since, z, alive, push - delay)
+        count += buy
+        achieved = buy & open_ & (count >= threshold)
+        cost += achieved * reward
+        done |= achieved
+        new_z = rng.random(shape)
+        z = np.where(buy, new_z, z)
+        delay = np.where(buy, np.minimum(push, pull_forward), delay)
+        since = np.where(buy, 0, since + 1)
+    return count, cost
